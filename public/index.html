@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4efe4">
+  <meta name="description" content="价差：输入商品名或图片，对比淘宝 / 天猫与京东谁的价格更低。无广告，按同款、同属性对齐口径。">
+  <title>价差 · 同一件，哪边更低？</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/noto-serif-sc-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/instrument-serif-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/results.css">
+</head>
+<body>
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M4 16.5v2A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5v-2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 6.3M20 4v7h-7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+  </svg>
+
+  <div class="grain" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="siteHeader">
+    <a class="brand" href="/" id="brandLink" aria-label="价差 · 回到首页">
+      <span class="brand-seal" aria-hidden="true">差</span>
+      <span class="brand-text">
+        <span class="brand-word">价差</span>
+        <span class="brand-micro">PRICE LEDGER</span>
+      </span>
+    </a>
+    <nav class="site-nav" aria-label="站点导航">
+      <span class="live-pill" id="livePill" title="数据来自公开优惠聚合，每次搜索现场取数"><i aria-hidden="true"></i><span>公开优惠 · 现场取数</span></span>
+      <button class="nav-link" type="button" id="methodBtn">怎么比</button>
+      <button class="nav-link" type="button" id="sourceBtn">数据说明</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="heroView" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow hero-eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>淘宝 / 天猫 × 京东 比价工具</p>
+        <h1 class="hero-title" id="heroTitle">
+          <span class="hero-line"><span>同一件，</span></span>
+          <span class="hero-line"><span>哪边<em>更低</em>？</span></span>
+        </h1>
+        <p class="hero-sub">输入商品名，或者直接丢一张图。我们去淘宝 / 天猫和京东翻同款，把更低的那个价格挑出来。</p>
+
+        <form class="search-slip" id="heroForm" autocomplete="off" novalidate>
+          <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="heroInput" name="q" type="search" inputmode="search" enterkeyhint="search" maxlength="60" placeholder="搜一件商品，比如 森马 衬衫" aria-label="输入商品名称" autocomplete="off" spellcheck="false">
+          <button class="btn-compare" type="submit" id="heroSubmit">
+            <span class="btn-label">比价</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+        </form>
+
+        <div class="search-extras">
+          <button type="button" class="text-action" id="heroUploadBtn">
+            <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span>上传图片比价</span>
+          </button>
+          <span class="extras-sep" aria-hidden="true">/</span>
+          <span class="extras-hint">拖拽图片到这里，或 <kbd>Ctrl</kbd>+<kbd>V</kbd> 粘贴截图</span>
+        </div>
+
+        <div class="examples" aria-label="示例搜索">
+          <span class="examples-label">试试</span>
+          <div class="examples-list" id="exampleList">
+            <button type="button" class="example-chip" data-q="森马 衬衫">森马 衬衫</button>
+            <button type="button" class="example-chip" data-q="优衣库">优衣库</button>
+            <button type="button" class="example-chip" data-q="充电宝">充电宝</button>
+            <button type="button" class="example-chip" data-q="保温杯">保温杯</button>
+          </div>
+        </div>
+
+        <div class="recent-row" id="recentRow" hidden></div>
+      </div>
+
+      <div class="hero-media" id="heroMedia">
+        <img class="hero-photo" src="/assets/hero-shirt.jpg" alt="浅蓝条纹衬衫与两张空白牛皮纸价签，窗边自然光" width="1745" height="2100" fetchpriority="high">
+        <div class="hero-media-shade" aria-hidden="true"></div>
+        <button class="sample-ticket" id="sampleTicket" type="button" aria-label="查看实时样本比价">
+          <span class="ticket-kicker" id="ticketKicker">正在取一个实时样本…</span>
+          <span class="ticket-verdict"><span class="ticket-seal" id="ticketSeal" aria-hidden="true">比</span><strong id="ticketHeadline">同一件，哪边更低</strong></span>
+          <span class="ticket-prices" id="ticketPrices" hidden>
+            <span class="ticket-price"><i class="plat-dot taobao" aria-hidden="true"></i><small>淘宝 / 天猫</small><b id="ticketTb">—</b></span>
+            <span class="ticket-vs" aria-hidden="true">VS</span>
+            <span class="ticket-price"><i class="plat-dot jd" aria-hidden="true"></i><small>京东</small><b id="ticketJd">—</b></span>
+          </span>
+          <span class="ticket-cta"><span id="ticketCta">输入商品名，开始比价</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="result" id="resultView" aria-live="polite" hidden>
+      <div id="resultContent"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="siteFooter">
+    <div class="footer-brand"><span class="brand-seal small" aria-hidden="true">差</span><span>价差 <i>PRICE LEDGER</i></span></div>
+    <p class="footer-copy">无广告 · 不追踪 · 价格与库存以淘宝 / 天猫、京东结算页为准</p>
+    <p class="footer-meta">公开优惠数据 · 现场取数 · <span id="footerYear">2027</span></p>
+  </footer>
+
+  <dialog class="info-dialog" id="infoDialog" aria-labelledby="infoTitle">
+    <div class="dialog-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>使用说明</p>
+        <h2 id="infoTitle">价差是怎么算的</h2>
+      </div>
+      <button class="icon-btn" type="button" id="dialogClose" aria-label="关闭说明"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <section id="infoMethod" class="dialog-section">
+        <h3><span>01</span>怎么比</h3>
+        <ol class="method-steps">
+          <li><b>先认商品。</b>文字搜索直接读品牌、品类、款号和属性；图片搜索先读图中文字，再用本地视觉模型判断品类。你随时可以补充品牌或款号重新识别。</li>
+          <li><b>现场取数。</b>每次比价现场读取公开优惠聚合里的淘宝 / 天猫与京东报价，自动去掉已结束和别的平台，只留两边在售的优惠。</li>
+          <li><b>对齐口径。</b>优先比同款（同款号）；没有同款就找同类同属性，比如都是「男款长袖衬衫」；还凑不齐才退到同类最低价或相关参考，并在结果里标出可比性。</li>
+          <li><b>只按价格排。</b>没有广告位，也不按店铺大小加权，谁的同口径最低价更低就写谁。</li>
+        </ol>
+      </section>
+      <section id="infoSource" class="dialog-section">
+        <h3><span>02</span>数据从哪来</h3>
+        <p>数据来自慢慢买公开优惠聚合，它汇总了淘宝 / 天猫、京东等平台的公开优惠信息。我们只取淘宝 / 天猫和京东两边，不抓取你的账号，也不要求登录。</p>
+        <p>每次搜索现场取数，相同关键词会短暂缓存 10 分钟；因此你看到的是一份带时间戳的优惠快照，而不是平台实时库存。</p>
+      </section>
+      <section class="dialog-section">
+        <h3><span>03</span>价格说明</h3>
+        <p>价格按来源页面展示的标价读取，可能已经包含券后、补贴或淘金币抵扣；没有计入运费、凑单门槛、会员价和地区差异。优惠可能随时结束或改价，下单前请点进平台结算页核对。</p>
+        <p>如果两边找不到完全同款，我们会明确写出是按哪种口径对比，并把属性不同的更低报价单独提示，不拿来硬比。</p>
+      </section>
+    </div>
+  </dialog>
+
+  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+
+  <div class="drag-overlay" id="dragOverlay" hidden aria-hidden="true">
+    <div class="drag-card">
+      <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+      <strong>松手，开始看图比价</strong>
+      <span>支持 JPG / PNG / WebP，最大 8MB</span>
+    </div>
+  </div>
+
+  <div class="scan-overlay" id="scanOverlay" hidden>
+    <div class="scan-sheet" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+      <button class="scan-cancel" type="button" id="scanCancel">取消</button>
+      <div class="scan-preview">
+        <img id="scanImg" alt="待识别的商品图片">
+        <span class="scan-line" aria-hidden="true"></span>
+      </div>
+      <div class="scan-info">
+        <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>看图比价 · IMAGE SEARCH</p>
+        <h3 id="scanTitle">正在看这张图…</h3>
+        <p class="scan-sub" id="scanSub">先读图里的文字，再认商品品类。</p>
+        <ul class="scan-steps" id="scanSteps">
+          <li data-step="0"><i></i><span>读取图中文字</span></li>
+          <li data-step="1"><i></i><span>识别品牌与品类</span></li>
+          <li data-step="2"><i></i><span>整理比价关键词</span></li>
+        </ul>
+        <div class="scan-error" id="scanError" hidden>
+          <p id="scanErrorMsg"></p>
+          <div class="scan-error-actions">
+            <button class="btn-dark" type="button" id="scanRetry">重试</button>
+            <button class="btn-outline" type="button" id="scanManual">手动输入商品名</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="liveRegion" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

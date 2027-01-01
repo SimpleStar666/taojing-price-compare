@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=440, initial-scale=1">
+  <title>价差 · 淘宝京东比价助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="pop">
+    <header class="top">
+      <div class="brand">
+        <span class="seal" aria-hidden="true">差</span>
+        <div class="brand-text"><b>价差</b><small>淘宝 · 京东 浏览器比价</small></div>
+      </div>
+      <button id="newBtn" class="ghost" type="button" data-act="reset" hidden>新比价</button>
+    </header>
+    <main id="app" aria-live="polite"></main>
+    <footer class="foot">读取你浏览器里打开的淘宝 / 京东页面 · 价格以结算页为准</footer>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

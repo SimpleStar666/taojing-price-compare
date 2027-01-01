@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "价差 · 淘宝京东比价助手",
+  "version": "1.0.0",
+  "description": "读取你浏览器里的淘宝/京东搜索结果页，比较哪边价格更低；支持先在淘宝拍立淘找同款，再搜京东比价。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "价差 · 淘宝京东比价助手",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": ["tabs", "scripting", "storage"],
+  "host_permissions": [
+    "https://*.taobao.com/*",
+    "https://*.tmall.com/*",
+    "https://*.jd.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}
