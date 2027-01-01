@@ -238,14 +238,12 @@
       if (v >= 1 && v <= 5) return v;
     }
     if (platformKey === 'jd') {
-      // 京东新版卡片没有直接展示 5 分制店铺评分，但客服链接带 score / evaluationRate（好评率）
+      // 京东新版卡片没有真实店铺评分；只用好评率折算（score 字段是商品星级标识，不能当店铺评分）
       for (const a of card.querySelectorAll('a[href*="chat.jd.com"]')) {
         try {
           const u = new URL(a.href, location.href);
           const er = parseFloat(u.searchParams.get('evaluationRate') || '');
           if (er >= 60 && er <= 100) return Math.round((er / 20) * 100) / 100;
-          const sc = parseFloat(u.searchParams.get('score') || '');
-          if (sc >= 1 && sc <= 5) return sc;
         } catch { /* ignore */ }
       }
     }
@@ -409,8 +407,34 @@
     ];
     const shopSels = ['.p-shop a', '.p-shop span', '.p-shop', '[class*="p-shop"]', '[class*="shopName"]', '[class*="_name_"]', '[class*="shop"]'];
 
-    const cardSel = '#J_goodsList li.gl-item, li.gl-item, #J_goodsList [data-sku], [data-sku]';
-    for (const card of document.querySelectorAll(cardSel)) {
+    // 只抓真正的搜索结果区，排除「相关商品较少 / 猜你喜欢 / 为你推荐」等推荐广告模块。
+    // 新版京东主结果卡片都在 _goodsContainer-box_* 里；推荐模块只有 plugin_goodsContainer，没有这层。
+    let scopeRoots = [];
+    let cards = [];
+    const mainBoxes = [...document.querySelectorAll('[class*="goodsContainer-box"]')];
+    if (mainBoxes.length) {
+      scopeRoots = mainBoxes;
+      for (const box of mainBoxes) cards.push(...box.querySelectorAll('[data-sku]'));
+    }
+    if (!cards.length) {
+      const oldBox = document.querySelector('#J_goodsList') || document;
+      const oldCards = [...oldBox.querySelectorAll('#J_goodsList li.gl-item, li.gl-item')];
+      if (oldCards.length) {
+        cards = oldCards;
+        scopeRoots = [oldBox];
+      }
+    }
+    if (!cards.length) {
+      // 兜底：只取页面第一个商品容器（主搜索结果），不碰后面的推荐容器
+      const firstContainer = document.querySelector('.plugin_goodsContainer');
+      if (firstContainer) {
+        cards = [...firstContainer.querySelectorAll('[data-sku]')];
+        scopeRoots = [firstContainer];
+      }
+    }
+    if (!scopeRoots.length) scopeRoots = [document];
+
+    for (const card of cards) {
       // 大容器（包含多个商品）跳过：卡片内的标题/价格节点数量过多
       if (card.querySelectorAll('[data-sku]').length > 2) continue;
       const title = pickTitleJd(card, null);
@@ -438,15 +462,17 @@
     }
 
     if (out.length < 4) {
-      for (const a of document.querySelectorAll('a[href*="item.jd.com"], a[href*="item.m.jd.com"], a[href*="npcitem.jd.hk"]')) {
-        const card = climb(a, 7);
-        if (!card) continue;
-        const title = pickTitleJd(card, a);
-        const price = findPrice(card, priceGroups);
-        let link = pickLink(card, a, 'jd');
-        const sku = (link.match(/item\.(?:m\.)?jd\.com\/(?:product\/)?(\d+)\.html/) || [])[1];
-        if (!link && sku) link = `https://item.jd.com/${sku}.html`;
-        add({ platform: 'jd', title, price, link, img: pickImg(card), shop: pickShop(card, shopSels), shopRating: pickShopRating(card, 'jd'), shopReviews: pickShopReviews(card, 'jd') });
+      for (const root of scopeRoots) {
+        for (const a of root.querySelectorAll('a[href*="item.jd.com"], a[href*="item.m.jd.com"], a[href*="npcitem.jd.hk"]')) {
+          const card = climb(a, 7);
+          if (!card) continue;
+          const title = pickTitleJd(card, a);
+          const price = findPrice(card, priceGroups);
+          let link = pickLink(card, a, 'jd');
+          const sku = (link.match(/item\.(?:m\.)?jd\.com\/(?:product\/)?(\d+)\.html/) || [])[1];
+          if (!link && sku) link = `https://item.jd.com/${sku}.html`;
+          add({ platform: 'jd', title, price, link, img: pickImg(card), shop: pickShop(card, shopSels), shopRating: pickShopRating(card, 'jd'), shopReviews: pickShopReviews(card, 'jd') });
+        }
       }
     }
     return out;

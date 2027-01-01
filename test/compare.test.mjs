@@ -292,6 +292,27 @@ test('评价数少于 200 的店铺报价被剔除，200 及以上或未知评�
   assert.ok(result.notes.some((n) => n.includes('已排除 1 条评价数少于 200')));
   assert.ok(!result.platforms.jd.offers.some((o) => o.mall === '评价很少的店'));
   assert.equal(result.platforms.jd.offers.find((o) => o.mall === '罗技京东自营旗舰店')?.shopReviews, 500000);
+  // 京东只给单商品评价数：官方旗舰店的新品评价少也不应被误杀
+  const trusted = buildComparison(analyzeQuery('罗技M650'), [
+    makeItem('taobao', '罗技M650 无线鼠标', 159),
+    makeItem('jd', '罗技（Logitech）M650 无线鼠标', 169, { mall: '罗技官方旗舰店', shop: '罗技官方旗舰店', shopRating: 4.8, shopReviews: 9 }),
+  ], {});
+  assert.equal(trusted.platforms.jd.low, 169);
+  assert.ok(!trusted.notes.some((n) => n.includes('评价数少于 200')));
+});
+
+test('中文限定词中间带修饰词也能命中，未命中的广告款不混入主对比', () => {
+  const raw = [
+    makeItem('jd', '探刻秋冬哈苏线暖绒抗静电圆领长袖打底衫男女款户外运动保暖休闲卫衣 车菊蓝 L', 69.9, { mall: '探刻服饰旗舰店', shop: '探刻服饰旗舰店', shopRating: 4.7, shopReviews: 100 }),
+    makeItem('jd', '探刻秋冬撞色哈苏线圆领打底上衣 户外通勤休闲百搭长袖内搭男女同款 咖啡棕 S', 59.9, { mall: '探刻服饰旗舰店', shop: '探刻服饰旗舰店', shopReviews: 9 }),
+    makeItem('jd', '班尼路（Baleno）长袖t恤男春秋季基础款纯棉圆领打底衫', 37.55, { mall: '班尼路京东自营旗舰店', shop: '班尼路京东自营旗舰店', shopReviews: 50000 }),
+  ];
+  const result = buildComparison(analyzeQuery('探刻哈苏线暖绒长袖'), raw, {});
+  assert.equal(result.platforms.jd.low, 69.9);
+  assert.equal(result.platforms.jd.count, 1);
+  assert.ok(!result.verdict.basisDetail.includes('在两边都没有命中'));
+  assert.ok(result.platforms.jd.offers.every((o) => o.title.includes('哈苏线暖绒')));
+  assert.ok(!result.platforms.jd.offers.some((o) => o.title.includes('班尼路')));
 });
 
 test('平台判断与优惠列表解析', () => {

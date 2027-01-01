@@ -363,6 +363,7 @@ var MAX_PAGES_TOTAL = 12;
 var MATCHED_LIMIT = 30;
 var OTHER_LIMIT = 12;
 var MIN_SHOP_REVIEWS = 200;
+var TRUSTED_SHOP_RE = /旗舰店|官方店|官方旗舰|自营|天猫自营|天猫超市|百亿补贴/;
 var NON_NEW_RE = /二手|2手|官翻|官方翻新|翻新|翻修|官换|官保|资源机|权益机|演示机|展示机|样机|体验机|试用|试用品|出租|租赁|押金|夺宝岛|备件库|拍拍|拆封|拆包|拆过|拆了|开封|拆机|拆盒|已拆|无盒|裸机|准新|微瑕|瑕疵|划痕|磕碰|磨损|成色|成新|非全新|(?:99|98|97|96|95|94|93|92|91|90)新/;
 var MODEL_TOKEN_RE = /^[a-z]{1,4}\d{2,5}[a-z]{0,3}$/;
 function isNonNewItem(raw) {
@@ -385,13 +386,30 @@ function shopReviewsOf(raw) {
   const v = Number(raw.shopReviews);
   return Number.isFinite(v) && v >= 0 ? v : null;
 }
+function isTrustedShop(raw) {
+  if (!raw) return false;
+  const shopText = norm([raw.shop, raw.mall].filter(Boolean).join(" "));
+  return TRUSTED_SHOP_RE.test(shopText);
+}
 function isLowReviewShop(raw) {
   const count = shopReviewsOf(raw);
-  return count !== null && count < MIN_SHOP_REVIEWS;
+  return count !== null && count < MIN_SHOP_REVIEWS && !isTrustedShop(raw);
+}
+function isOrderedSubsequence(needle, haystack) {
+  let i = 0;
+  for (const ch of haystack) {
+    if (ch === needle[i]) i += 1;
+    if (i === needle.length) return true;
+  }
+  return false;
 }
 function matchesQualifierPart(item, part) {
   const p = compact(part);
-  if (!p || !item.searchText.includes(p)) return false;
+  if (!p) return false;
+  if (!item.searchText.includes(p)) {
+    const cjkPhrase = /^[\u4e00-\u9fff]{4,}$/.test(p);
+    if (!cjkPhrase || !isOrderedSubsequence(p, item.searchText)) return false;
+  }
   if (!MODEL_TOKEN_RE.test(p)) return true;
   const text = norm(item.title);
   const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
