@@ -226,6 +226,7 @@ function detectItemCategory(title) {
   if (has(/马甲|背心/)) return "vest";
   if (has(/衬衫|衬衣/)) return "shirt";
   if (has(/外套/)) return "outerwear";
+  if (has(/长袖|短袖|打底衫|打底上衣|打底t恤|内搭/)) return "tshirt";
   if (has(/袜/)) return "socks";
   if (has(/帽/)) return "hat";
   if (has(/围巾|披肩/)) return "scarf";
@@ -279,7 +280,7 @@ function detectItemCategory(title) {
   if (has(/纸巾|抽纸|卷纸|湿巾/)) return "tissue";
   if (has(/卫生巾/)) return "sanitary";
   if (has(/纯牛奶|牛奶|酸奶/)) return "milk";
-  if (has(/咖啡/)) return "coffee";
+  if (/咖啡/.test(t.replace(/咖啡(?:色|棕|灰|黑|白|粉|绿|蓝|黄|红|米|驼|咖)/g, ""))) return "coffee";
   if (has(/零食|薯片|饼干|糖果/)) return "snack";
   if (has(/坚果|核桃|腰果|巴旦木/)) return "nuts";
   if (has(/巧克力/)) return "chocolate";
@@ -567,7 +568,7 @@ function countPlatforms(items) {
     jd: items.filter((i) => i.platform === "jd").length
   };
 }
-function choosePrimary(pool, analysis) {
+function choosePrimary(pool, analysis, { keepSeriesPool = false } = {}) {
   if (!pool.length) {
     return {
       mode: "empty",
@@ -614,7 +615,7 @@ function choosePrimary(pool, analysis) {
   let targetCategory = analysis.category?.key || null;
   let categoryItems = targetCategory ? pool.filter((it) => it.categoryKey === targetCategory) : [];
   let autoPickedCategory = false;
-  if (!targetCategory) {
+  if (!targetCategory && !keepSeriesPool) {
     const shared = [...byCategory.entries()].map(([key, items]) => ({ key, items, counts: countPlatforms(items) })).filter((entry) => entry.counts.taobao > 0 && entry.counts.jd > 0).sort((a, b) => b.items.length - a.items.length || a.items[0].price - b.items[0].price);
     if (shared.length) {
       targetCategory = shared[0].key;
@@ -686,7 +687,7 @@ function choosePrimary(pool, analysis) {
     label: analysis.category?.label || "\u76F8\u5173\u5546\u54C1",
     basisLabel: analysis.category ? `\u76F8\u5173\u62A5\u4EF7 \xB7 ${analysis.category.label}` : "\u76F8\u5173\u5546\u54C1\u6700\u4F4E\u4EF7\uFF08\u53E3\u5F84\u8F83\u5BBD\uFF09",
     fairness: counts.taobao && counts.jd ? "low" : "low",
-    detail: counts.taobao && counts.jd ? "\u6CA1\u6709\u627E\u5230\u4E24\u8FB9\u90FD\u6709\u7684\u4E25\u683C\u540C\u7C7B\uFF0C\u5148\u6309\u76F8\u5173\u5546\u54C1\u7684\u6700\u4F4E\u4EF7\u4F5C\u53C2\u8003\u3002" : `\u53EA\u5728\u4E00\u65B9\u627E\u5230\u76F8\u5173\u62A5\u4EF7\u3002`
+    detail: counts.taobao && counts.jd ? keepSeriesPool ? "\u672A\u6307\u5B9A\u5177\u4F53\u54C1\u7C7B\uFF0C\u6309\u547D\u4E2D\u7684\u540C\u54C1\u724C / \u540C\u7CFB\u5217\u62A5\u4EF7\u5404\u81EA\u6700\u4F4E\u4EF7\u5BF9\u6BD4\u3002" : "\u6CA1\u6709\u627E\u5230\u4E24\u8FB9\u90FD\u6709\u7684\u4E25\u683C\u540C\u7C7B\uFF0C\u5148\u6309\u76F8\u5173\u5546\u54C1\u7684\u6700\u4F4E\u4EF7\u4F5C\u53C2\u8003\u3002" : `\u53EA\u5728\u4E00\u65B9\u627E\u5230\u76F8\u5173\u62A5\u4EF7\u3002`
   };
 }
 function needFallback(items, analysis) {
@@ -760,7 +761,9 @@ function buildComparison(analysis, rawItems, meta = {}) {
       }
     }
   }
-  const primary = choosePrimary(categoryPool, analysis);
+  const hasCjkQualifier = analysis.qualifiers.some((q) => /[\u4e00-\u9fff]{2,}/.test(compact(q)) && !MODEL_TOKEN_RE.test(compact(q)));
+  const keepSeriesPool = !analysis.category && qualifiersApplied && hasCjkQualifier;
+  const primary = choosePrimary(categoryPool, analysis, { keepSeriesPool });
   const effectiveDetail = primary.mode !== "empty" && qualifierNote ? `${qualifierNote}${primary.detail}` : primary.detail;
   const matchedItems = primary.items || [];
   const matchedKeys = new Set(matchedItems.map((it) => it.dedupeKey));

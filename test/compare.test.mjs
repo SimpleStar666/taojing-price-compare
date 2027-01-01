@@ -315,6 +315,23 @@ test('中文限定词中间带修饰词也能命中，未命中的广告款不�
   assert.ok(result.platforms.jd.offers.some((o) => o.title.includes('撞色哈苏线')));
   assert.ok(result.platforms.jd.offers.every((o) => o.title.includes('探刻')));
   assert.ok(!result.platforms.jd.offers.some((o) => o.title.includes('班尼路')));
+  // 颜色「咖啡棕」不能被当成咖啡品类
+  assert.notEqual(detectItemCategory('探刻秋冬撞色哈苏线圆领打底上衣 长袖内搭 咖啡棕 S'), 'coffee');
+});
+
+test('同系列搜索不按自动品类缩窄，官方 ¥59.9 应计入京东最低价', () => {
+  const raw = [
+    makeItem('taobao', '探刻TANKE秋冬哈苏线暖绒抗静电圆领长袖打底衫卫衣 车菊蓝 L', 69.9, { mall: '探刻女装旗舰店', shop: '探刻女装旗舰店', shopReviews: 500 }),
+    makeItem('taobao', '探刻秋冬撞色哈苏线圆领打底上衣 长袖内搭 咖啡棕 S', 45.7, { mall: '探刻女装旗舰店', shop: '探刻女装旗舰店', shopReviews: 500 }),
+    makeItem('jd', '探刻秋冬哈苏线暖绒抗静电圆领长袖打底衫男女款卫衣 车菊蓝 L', 69.9, { mall: '探刻服饰旗舰店', shop: '探刻服饰旗舰店', shopRating: 4.7, shopReviews: 100 }),
+    makeItem('jd', '探刻秋冬撞色哈苏线圆领打底上衣 户外通勤休闲百搭长袖内搭 咖啡棕 S', 59.9, { mall: '探刻服饰旗舰店', shop: '探刻服饰旗舰店', shopReviews: 9 }),
+  ];
+  const result = buildComparison(analyzeQuery('探刻哈苏线暖绒长袖'), raw, {});
+  assert.equal(result.platforms.jd.low, 59.9);
+  assert.equal(result.platforms.taobao.low, 45.7);
+  assert.equal(result.verdict.headline, '淘宝更低');
+  assert.ok(!result.verdict.basisDetail.includes('优惠最多的「卫衣」'));
+  assert.ok(result.platforms.jd.offers.some((o) => o.price === 59.9));
 });
 
 test('平台判断与优惠列表解析', () => {
