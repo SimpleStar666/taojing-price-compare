@@ -308,10 +308,12 @@ test('中文限定词中间带修饰词也能命中，未命中的广告款不�
     makeItem('jd', '班尼路（Baleno）长袖t恤男春秋季基础款纯棉圆领打底衫', 37.55, { mall: '班尼路京东自营旗舰店', shop: '班尼路京东自营旗舰店', shopReviews: 50000 }),
   ];
   const result = buildComparison(analyzeQuery('探刻哈苏线暖绒长袖'), raw, {});
-  assert.equal(result.platforms.jd.low, 69.9);
-  assert.equal(result.platforms.jd.count, 1);
+  // 59.9 撞色款虽不含「暖绒」，但同属探刻官方旗舰店哈苏线系列，应保留
+  assert.equal(result.platforms.jd.low, 59.9);
+  assert.equal(result.platforms.jd.count, 2);
   assert.ok(!result.verdict.basisDetail.includes('在两边都没有命中'));
-  assert.ok(result.platforms.jd.offers.every((o) => o.title.includes('哈苏线暖绒')));
+  assert.ok(result.platforms.jd.offers.some((o) => o.title.includes('撞色哈苏线')));
+  assert.ok(result.platforms.jd.offers.every((o) => o.title.includes('探刻')));
   assert.ok(!result.platforms.jd.offers.some((o) => o.title.includes('班尼路')));
 });
 

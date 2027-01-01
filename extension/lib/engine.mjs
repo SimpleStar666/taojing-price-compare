@@ -403,12 +403,31 @@ function isOrderedSubsequence(needle, haystack) {
   }
   return false;
 }
+function matchesCjkQualifier(item, p) {
+  const title = item.searchText || "";
+  if (title.includes(p) || isOrderedSubsequence(p, title)) return true;
+  const shop = compact([item.shop, item.mall].filter(Boolean).join(""));
+  let brandPart = "";
+  for (let len = Math.min(p.length - 1, 6); len >= 2; len -= 1) {
+    const prefix = p.slice(0, len);
+    if (title.includes(prefix) || shop.includes(prefix)) {
+      brandPart = prefix;
+      break;
+    }
+  }
+  if (!brandPart) return false;
+  const rest = p.slice(brandPart.length);
+  for (let i = 0; i + 2 <= rest.length; i += 1) {
+    if (title.includes(rest.slice(i, i + 2))) return true;
+  }
+  return false;
+}
 function matchesQualifierPart(item, part) {
   const p = compact(part);
   if (!p) return false;
   if (!item.searchText.includes(p)) {
     const cjkPhrase = /^[\u4e00-\u9fff]{4,}$/.test(p);
-    if (!cjkPhrase || !isOrderedSubsequence(p, item.searchText)) return false;
+    if (!cjkPhrase || !matchesCjkQualifier(item, p)) return false;
   }
   if (!MODEL_TOKEN_RE.test(p)) return true;
   const text = norm(item.title);
