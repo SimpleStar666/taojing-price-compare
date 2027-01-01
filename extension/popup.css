@@ -233,3 +233,23 @@ h2,h3,p{margin:0}
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+
+/* 结果筛选 */
+.filter-box{margin-top:11px;padding:9px 10px 10px;border:1px solid var(--line);background:var(--paper-hi)}
+.filter-head{display:flex;align-items:baseline;gap:6px;margin-bottom:7px}
+.filter-head b{font-family:var(--serif);font-size:14px;line-height:1.2}
+.filter-head span{flex:1;font-size:10px;color:var(--muted)}
+.filter-clear{border:0;border-bottom:1px solid rgba(207,69,32,.4);background:transparent;padding:0;font-size:10.5px;color:var(--red)}
+.filter-clear:hover{color:var(--ink);border-color:var(--ink)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{border:1px solid var(--line-strong);background:transparent;padding:4px 9px;font-size:11px;line-height:1.35;color:var(--ink-2);transition:background .15s,color .15s,border-color .15s}
+.fchip:hover{border-color:var(--red);color:var(--red)}
+.fchip.is-on{background:var(--ink);border-color:var(--ink);color:var(--paper-hi);font-weight:700}
+.fchip.is-on:hover{background:var(--red);border-color:var(--red);color:var(--paper-hi)}
+.fprice{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:11px;color:var(--ink-2)}
+.fprice input{width:60px;border:1px solid var(--line);background:var(--paper);padding:4px 6px;font-family:var(--num);font-size:11px;color:var(--ink);outline:none;-moz-appearance:textfield}
+.fprice input:focus{border-color:var(--red);background:var(--paper-hi)}
+.fprice input::-webkit-outer-spin-button,.fprice input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.fprice i{font-style:normal;color:var(--muted)}
+.fapply{margin-left:auto;border:1px solid var(--ink);background:transparent;padding:4px 10px;font-size:10.5px;font-weight:700;color:var(--ink)}
+.fapply:hover{background:var(--ink);color:var(--paper-hi)}

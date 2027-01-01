@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeQuery, prepareItems, buildComparison } from '../lib/compare.mjs';
+import { analyzeQuery, prepareItems, buildComparison, filterRawItems, normalizeFilters, describeFilters } from '../lib/compare.mjs';
 import { detectItemCategory, extractAttrs, matchBrandInText, CATEGORY_MAP } from '../lib/catalog.mjs';
 import { parseListing, platformOfMall } from '../lib/mmb.mjs';
 
@@ -317,6 +317,25 @@ test('中文限定词中间带修饰词也能命中，未命中的广告款不�
   assert.ok(!result.platforms.jd.offers.some((o) => o.title.includes('班尼路')));
   // 颜色「咖啡棕」不能被当成咖啡品类
   assert.notEqual(detectItemCategory('探刻秋冬撞色哈苏线圆领打底上衣 长袖内搭 咖啡棕 S'), 'coffee');
+});
+
+test('结果筛选支持旗舰店/自营/百亿补贴与价格区间', () => {
+  const raw = [
+    makeItem('jd', '罗技（Logitech）M650 无线鼠标 黑色', 169, { mall: '罗技京东自营旗舰店' }),
+    makeItem('taobao', '罗技M650 无线鼠标 天猫旗舰', 159, { mall: '罗技官方旗舰店' }),
+    makeItem('taobao', '罗技M650 无线鼠标 百亿补贴', 139, { mall: '百亿补贴' }),
+    makeItem('jd', '罗技M650 无线鼠标 小店', 99, { mall: '月辰数码小店' }),
+  ];
+  assert.deepEqual(filterRawItems(raw, { shops: ['flagship'] }).items.map((i) => i.price).sort((a, b) => a - b), [159, 169]);
+  assert.deepEqual(filterRawItems(raw, { shops: ['self'] }).items.map((i) => i.price), [169]);
+  assert.deepEqual(filterRawItems(raw, { shops: ['subsidy'] }).items.map((i) => i.price), [139]);
+  assert.equal(filterRawItems(raw, { shops: ['flagship', 'subsidy'] }).kept, 3);
+  assert.deepEqual(filterRawItems(raw, { minPrice: 140, maxPrice: 165 }).items.map((i) => i.price), [159]);
+  assert.deepEqual(filterRawItems(raw, { shops: ['flagship'], maxPrice: 160 }).items.map((i) => i.price), [159]);
+  assert.equal(filterRawItems(raw, {}).active, false);
+  assert.equal(filterRawItems(raw, {}).kept, 4);
+  assert.equal(describeFilters({ shops: ['flagship'], minPrice: 100, maxPrice: 200 }), '旗舰店/官方店 · ¥100 以上 · ¥200 以下');
+  assert.deepEqual(normalizeFilters({ shops: ['bogus', 'self', 'self'], minPrice: '-1', maxPrice: '200' }), { shops: ['self'], minPrice: '', maxPrice: 200 });
 });
 
 test('同系列搜索不按自动品类缩窄，官方 ¥59.9 应计入京东最低价', () => {

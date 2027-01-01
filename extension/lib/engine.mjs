@@ -1049,6 +1049,62 @@ async function compareProducts(rawQuery, { refresh = false } = {}) {
   }
   return result;
 }
+var FILTER_SHOP_DEFS = {
+  flagship: { label: "\u65D7\u8230\u5E97/\u5B98\u65B9\u5E97", test: (item) => /旗舰店|官方店|官方旗舰/.test(String(item.mall || "")) },
+  self: { label: "\u81EA\u8425/\u8D85\u5E02", test: (item) => /自营|京东超市|天猫超市/.test(String(item.mall || "")) },
+  subsidy: { label: "\u767E\u4EBF\u8865\u8D34/\u8865\u8D34", test: (item) => /百亿补贴|国家补贴|政府补贴/.test(`${item.mall || ""} ${item.title || ""}`) }
+};
+function priceLimitOf(value) {
+  if (value === "" || value === null || value === void 0) return "";
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return "";
+  return Math.round(n * 100) / 100;
+}
+function normalizeFilters(raw) {
+  const shops = Array.isArray(raw?.shops) ? [...new Set(raw.shops.filter((key) => Object.prototype.hasOwnProperty.call(FILTER_SHOP_DEFS, key)))] : [];
+  return {
+    shops,
+    minPrice: priceLimitOf(raw?.minPrice),
+    maxPrice: priceLimitOf(raw?.maxPrice)
+  };
+}
+function describeFilters(raw) {
+  const filters = normalizeFilters(raw);
+  const parts = [];
+  if (filters.shops.length) parts.push(filters.shops.map((key) => FILTER_SHOP_DEFS[key].label).join("\u3001"));
+  if (filters.minPrice !== "") parts.push(`\xA5${filters.minPrice} \u4EE5\u4E0A`);
+  if (filters.maxPrice !== "") parts.push(`\xA5${filters.maxPrice} \u4EE5\u4E0B`);
+  return parts.join(" \xB7 ");
+}
+function filterRawItems(rawItems, rawFilters) {
+  const filters = normalizeFilters(rawFilters);
+  const active = filters.shops.length > 0 || filters.minPrice !== "" || filters.maxPrice !== "";
+  const total = Array.isArray(rawItems) ? rawItems.length : 0;
+  if (!active) {
+    return { items: rawItems || [], total, kept: total, excluded: 0, active: false, desc: "", filters };
+  }
+  const items = (rawItems || []).filter((item) => {
+    if (!item) return false;
+    if (filters.shops.length) {
+      const hitShop = filters.shops.some((key) => FILTER_SHOP_DEFS[key]?.test(item));
+      if (!hitShop) return false;
+    }
+    const price = Number(item.price);
+    if (!Number.isFinite(price)) return false;
+    if (filters.minPrice !== "" && price < filters.minPrice) return false;
+    if (filters.maxPrice !== "" && price > filters.maxPrice) return false;
+    return true;
+  });
+  return {
+    items,
+    total,
+    kept: items.length,
+    excluded: total - items.length,
+    active: true,
+    desc: describeFilters(filters),
+    filters
+  };
+}
 var __test__ = { choosePrimary, countPlatforms, PLATFORM_LABELS };
 export {
   __test__,
@@ -1056,6 +1112,9 @@ export {
   attrLabel,
   buildComparison,
   compareProducts,
+  describeFilters,
   detectItemCategory,
+  filterRawItems,
+  normalizeFilters,
   prepareItems
 };

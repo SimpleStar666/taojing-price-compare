@@ -1,6 +1,7 @@
-import { analyzeQuery, buildComparison, detectItemCategory } from './lib/engine.mjs';
+import { analyzeQuery, buildComparison, detectItemCategory, filterRawItems, normalizeFilters } from './lib/engine.mjs';
 
 const STORE_KEY = 'session';
+const FILTER_KEY = 'filters';
 const TAOBAO_MAX = 28;
 const JD_MAX = 28;
 const SEARCH_URL = {
@@ -19,6 +20,11 @@ const cleanQuery = (raw) => String(raw || '').replace(/\s+/g, ' ').trim().slice(
 async function getSession() {
   const data = await chrome.storage.local.get(STORE_KEY);
   return data[STORE_KEY] || null;
+}
+
+async function getFilters() {
+  const data = await chrome.storage.local.get(FILTER_KEY);
+  return normalizeFilters(data[FILTER_KEY]);
 }
 
 function updateSession(mutator) {
@@ -154,7 +160,7 @@ async function closeOwnedTabs(session) {
 
 /* ---------------- 比价 ---------------- */
 
-function buildResult(query, captures) {
+function buildResult(query, captures, rawFilters) {
   const rawItems = [];
   for (const platform of ['taobao', 'jd']) {
     const items = captures[platform]?.items || [];
@@ -178,6 +184,8 @@ function buildResult(query, captures) {
         title: item.title,
         price: item.price,
         mall: item.shop || (platform === 'taobao' ? '淘宝 / 天猫' : '京东'),
+        shopRating: item.shopRating ?? null,
+        shopReviews: item.shopReviews ?? null,
         link: item.link || '',
         img: item.img || '',
         ended: false,
@@ -195,7 +203,8 @@ function buildResult(query, captures) {
   };
   const analysis = analyzeQuery(query);
   if (!analysis.raw) throw new Error('搜索词为空，无法比价');
-  const data = buildComparison(analysis, rawItems, {
+  const filtered = filterRawItems(rawItems, rawFilters);
+  const data = buildComparison(analysis, filtered.items, {
     name: '浏览器页面实时读取（淘宝 / 京东）',
     short: '页面读取',
     url: '',
@@ -207,10 +216,20 @@ function buildResult(query, captures) {
     partial: false,
     fallbackUsed: false,
   });
+  if (filtered.active) {
+    data.filters = filtered.filters;
+    data.notes = [`已应用筛选：${filtered.desc}（命中 ${filtered.kept}/${filtered.total} 条页面报价）。`, ...(data.notes || [])];
+    if (data.verdict?.kind === 'none' && filtered.excluded > 0) {
+      data.verdict.subline = '当前筛选条件下没有符合条件的报价，试试放宽或清空筛选。';
+      data.verdict.basisDetail = '当前筛选条件下没有符合条件的报价。';
+      data.verdict.headline = '筛选后无报价';
+    }
+  }
   return data;
 }
 
 async function finalizeRun(runId, payload) {
+  const filters = await getFilters();
   return updateSession((current) => {
     if (current.runId !== runId) return current;
     const captures = payload.captures;
@@ -224,7 +243,7 @@ async function finalizeRun(runId, payload) {
     let result = null;
     let error = null;
     try {
-      result = buildResult(payload.query, captures);
+      result = buildResult(payload.query, captures, filters);
     } catch (err) {
       error = msgOf(err) || '比价计算失败';
     }
@@ -481,6 +500,28 @@ async function recapturePlatform(platform) {
   return { ok: true, status: final?.status || 'unknown' };
 }
 
+async function setFilters(rawFilters) {
+  const filters = normalizeFilters(rawFilters);
+  await chrome.storage.local.set({ [FILTER_KEY]: filters });
+  const current = await getSession();
+  if (!current) return { ok: true, session: null, filters };
+  if (!current.result || !isUsableCapture(current.captures?.taobao) || !isUsableCapture(current.captures?.jd)) {
+    return { ok: true, session: current, filters };
+  }
+  let rebuildError = null;
+  const updated = await updateSession((session) => {
+    if (!session) return session;
+    try {
+      const result = buildResult(session.query, session.captures, filters);
+      return { ...session, result, error: null, status: 'done' };
+    } catch (err) {
+      rebuildError = msgOf(err) || '筛选计算失败';
+      return { ...session, error: rebuildError, status: 'error' };
+    }
+  });
+  return { ok: !rebuildError, error: rebuildError || undefined, session: updated, filters };
+}
+
 async function focusTab(platform) {
   const current = await getSession();
   const tabId = current?.captures?.[platform]?.tabId || current?.steps?.[platform]?.tabId;
@@ -511,6 +552,7 @@ globalThis.__jiaocha = {
   recapturePlatform,
   focusTab,
   resetSession,
+  setFilters,
   buildResult,
 };
 
@@ -523,7 +565,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case 'JIAOCHA_RECAPTURE': return recapturePlatform(message.platform);
       case 'JIAOCHA_FOCUS_TAB': return focusTab(message.platform);
       case 'JIAOCHA_RESET': return resetSession();
-      case 'JIAOCHA_GET_SESSION': return { ok: true, session: await getSession() };
+      case 'JIAOCHA_SET_FILTERS': return setFilters(message.filters);
+      case 'JIAOCHA_GET_SESSION': {
+        const [session, filters] = await Promise.all([getSession(), getFilters()]);
+        return { ok: true, session, filters };
+      }
       default: return { ok: false, error: '未知操作' };
     }
   };

@@ -5,15 +5,35 @@ let localError = '';
 let pending = null;        // null | 'kw' | 'read' | 'jd' | 'refresh' | 'retry-taobao' | 'retry-jd'
 let lastRunId = null;
 let toastTimer = null;
+const SHOP_FILTER_DEFS = [
+  { key: 'flagship', label: '旗舰店/官方店' },
+  { key: 'self', label: '自营/超市' },
+  { key: 'subsidy', label: '百亿补贴/补贴' },
+];
+let filters = { shops: [], minPrice: '', maxPrice: '' };
 
 const app = document.getElementById('app');
 const newBtn = document.getElementById('newBtn');
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function normalizeFiltersLocal(raw) {
+  const valid = new Set(SHOP_FILTER_DEFS.map((d) => d.key));
+  const shops = Array.isArray(raw?.shops) ? [...new Set(raw.shops.filter((key) => valid.has(key)))] : [];
+  const num = (value) => {
+    if (value === '' || value === null || value === undefined) return '';
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : '';
+  };
+  return { shops, minPrice: num(raw?.minPrice), maxPrice: num(raw?.maxPrice) };
+}
+function hasActiveFilters() {
+  return filters.shops.length > 0 || filters.minPrice !== '' || filters.maxPrice !== '';
+}
 async function pullSession() {
   const response = await send({ type: 'JIAOCHA_GET_SESSION' });
   if (response && response.ok) {
     session = response.session || null;
+    filters = normalizeFiltersLocal(response.filters);
     lastRunId = session?.runId || null;
   }
 }
@@ -187,7 +207,7 @@ function offerCol(key, p, data, v) {
       ${pageLink ? `<a class="olink" href="${esc(pageLink)}" target="_blank" rel="noopener noreferrer">去${esc(p.short)}看看 ↗</a>` : ''}
     </div>`;
   }
-  const rows = p.offers.slice(0, 4).map((o, index) => {
+  const rows = p.offers.slice(0, 10).map((o, index) => {
     const href = safeUrl(o.link) || pageLink || '#';
     const img = safeUrl(o.img);
     const fallback = key === 'taobao' ? '淘' : '京';
@@ -206,7 +226,27 @@ function offerCol(key, p, data, v) {
   return `<div class="ocol ${win ? 'is-win' : ''}">
     <div class="ocol-head"><b>${esc(label)}</b><span>最低 ¥${fmtPrice(p.low)}</span></div>
     ${rows}
-    ${p.count > 4 ? `<div class="omore">另有 ${p.count - 4} 条可计入，点开${esc(p.short)}页查看</div>` : ''}
+    ${p.count > 10 ? `<div class="omore">另有 ${p.count - 10} 条可计入，点开${esc(p.short)}页查看</div>` : ''}
+  </div>`;
+}
+
+function filterBar() {
+  const active = hasActiveFilters();
+  const chips = SHOP_FILTER_DEFS.map((def) => {
+    const on = filters.shops.includes(def.key);
+    return `<button type="button" class="fchip${on ? ' is-on' : ''}" data-act="toggle-filter" data-filter="${def.key}" aria-pressed="${on}">${esc(def.label)}</button>`;
+  }).join('');
+  return `<div class="filter-box" aria-label="结果筛选">
+    <div class="filter-head"><b>筛选</b><span>店铺类型可多选，价格区间可组合</span>${active ? '<button type="button" class="filter-clear" data-act="clear-filters">清空</button>' : ''}</div>
+    <div class="fchips">${chips}</div>
+    <div class="fprice">
+      <span>价格</span>
+      <input id="fMin" type="number" min="0" step="1" inputmode="decimal" placeholder="最低" value="${filters.minPrice === '' ? '' : esc(filters.minPrice)}" aria-label="最低价">
+      <i>–</i>
+      <input id="fMax" type="number" min="0" step="1" inputmode="decimal" placeholder="最高" value="${filters.maxPrice === '' ? '' : esc(filters.maxPrice)}" aria-label="最高价">
+      <span>元</span>
+      <button type="button" class="fapply" data-act="apply-price">应用</button>
+    </div>
   </div>`;
 }
 
@@ -237,14 +277,14 @@ function viewResult() {
   const outside = (data.outsideLows || []).length
     ? `<div class="outside">还有没算进对比的低价：${data.outsideLows.map((o) => `${shortName(o.platform)} ¥${fmtPrice(o.price)} <em>${esc(o.attrSummary || '属性不同')}</em>`).join(' · ')}</div>`
     : '';
-  const notes = (data.notes || []).slice(0, 3).map((n) => `<span>※ ${esc(n)}</span>`).join('');
+  const notes = (data.notes || []).slice(0, 4).map((n) => `<span>※ ${esc(n)}</span>`).join('');
   const suggestions = v.kind === 'none' && data.suggestions?.length
     ? `<div class="sug-row">${data.suggestions.map((s) => `<button class="sug" type="button" data-act="search" data-q="${esc(s)}">试试「${esc(s)}」</button>`).join('')}</div>`
     : '';
   const offers = v.kind === 'none'
     ? ''
     : `<div class="offer-sec">
-        <div class="offer-sec-head"><h3>两边最低报价</h3><small>各取最低 4 条，点开可核对</small></div>
+        <div class="offer-sec-head"><h3>两边最低报价</h3><small>各取最低 10 条，点开可核对</small></div>
         <div class="ocols">${offerCol('taobao', tb, data, v)}${offerCol('jd', jd, data, v)}</div>
       </div>`;
   let actions = '';
@@ -275,6 +315,7 @@ function viewResult() {
       ${notes ? `<div class="v-notes">${notes}</div>` : ''}
       ${outside}
     </div>
+    ${filterBar()}
     ${suggestions}
     ${offers}
     ${localError ? `<div class="error-box">${esc(localError)}</div>` : ''}
@@ -325,10 +366,66 @@ function render() {
 
 /* ---------------- 交互 ---------------- */
 
+function readPriceInputs() {
+  const minEl = document.getElementById('fMin');
+  const maxEl = document.getElementById('fMax');
+  return {
+    minPrice: minEl ? minEl.value.trim() : filters.minPrice,
+    maxPrice: maxEl ? maxEl.value.trim() : filters.maxPrice,
+  };
+}
+
+async function applyFilters(next) {
+  if (pending) return;
+  const clean = normalizeFiltersLocal(next);
+  if (clean.minPrice !== '' && clean.maxPrice !== '' && clean.minPrice > clean.maxPrice) {
+    toast('最低价不能高于最高价');
+    return;
+  }
+  filters = clean;
+  localError = '';
+  pending = 'filter';
+  render();
+  const response = await send({ type: 'JIAOCHA_SET_FILTERS', filters });
+  pending = null;
+  if (response && response.ok) {
+    if (response.session) {
+      session = response.session;
+      lastRunId = session.runId || lastRunId;
+    }
+    if (response.filters) filters = normalizeFiltersLocal(response.filters);
+  } else {
+    toast((response && response.error) || '筛选应用失败');
+    await pullSession();
+  }
+  render();
+}
+
 async function handleClick(event) {
   const btn = event.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
+
+  if (act === 'toggle-filter') {
+    const key = btn.dataset.filter;
+    if (!SHOP_FILTER_DEFS.some((d) => d.key === key)) return;
+    const prices = readPriceInputs();
+    const shops = filters.shops.includes(key)
+      ? filters.shops.filter((k) => k !== key)
+      : [...filters.shops, key];
+    await applyFilters({ shops, ...prices });
+    return;
+  }
+
+  if (act === 'apply-price') {
+    await applyFilters({ shops: filters.shops, ...readPriceInputs() });
+    return;
+  }
+
+  if (act === 'clear-filters') {
+    await applyFilters({ shops: [], minPrice: '', maxPrice: '' });
+    return;
+  }
 
   if (act === 'reset') {
     if (pending) return;
@@ -490,6 +587,13 @@ async function handleSubmit(event) {
 
 document.addEventListener('click', (event) => { handleClick(event).catch(() => {}); });
 document.addEventListener('submit', (event) => { handleSubmit(event).catch(() => {}); });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.target.id === 'fMin' || event.target.id === 'fMax')) {
+    event.preventDefault();
+    const btn = app.querySelector('[data-act="apply-price"]');
+    if (btn) btn.click();
+  }
+});
 document.addEventListener('error', (event) => {
   const img = event.target;
   if (img && img.tagName === 'IMG' && img.closest('.othumb')) {
@@ -499,29 +603,37 @@ document.addEventListener('error', (event) => {
 }, true);
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes.session) return;
-  const next = changes.session.newValue || null;
-  session = next;
-  if (!next) {
-    lastRunId = null;
-    localReady = false;
-    render();
-    return;
+  if (area !== 'local') return;
+  let shouldRender = false;
+  if (changes.filters) {
+    filters = normalizeFiltersLocal(changes.filters.newValue);
+    shouldRender = true;
   }
-  if (next.runId !== lastRunId) {
-    lastRunId = next.runId;
-    localReady = false;
-    if (localView === 'form') localView = null;
-    localError = '';
+  if (changes.session) {
+    const next = changes.session.newValue || null;
+    session = next;
+    shouldRender = true;
+    if (!next) {
+      lastRunId = null;
+      localReady = false;
+    } else {
+      if (next.runId !== lastRunId) {
+        lastRunId = next.runId;
+        localReady = false;
+        if (localView === 'form') localView = null;
+        localError = '';
+      }
+      if (next.status === 'running' || next.status === 'taobao_ready') localReady = false;
+    }
   }
-  if (next.status === 'running' || next.status === 'taobao_ready') localReady = false;
-  render();
+  if (shouldRender) render();
 });
 
 (async function init() {
   try {
-    const data = await chrome.storage.local.get('session');
+    const data = await chrome.storage.local.get(['session', 'filters']);
     session = data.session || null;
+    filters = normalizeFiltersLocal(data.filters);
     lastRunId = session?.runId || null;
   } catch { session = null; }
   render();
